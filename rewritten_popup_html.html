@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Graph Collector</title>
+    <style>
+        body {
+            width: 320px;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .title {
+            font-size: 18px;
+            font-weight: 600;
+            color: white;
+            margin: 0 0 4px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .title-icon {
+            font-size: 24px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .subtitle {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.8);
+            margin: 0;
+        }
+        
+        .status-message {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.7);
+            font-style: italic;
+            margin-top: 4px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: transform 0.2s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+        
+        .stat-number {
+            font-size: 24px;
+            font-weight: 700;
+            color: #fff;
+            margin: 0 0 4px 0;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .stat-label {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.8);
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .main-stats {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .highlight-count {
+            font-size: 36px;
+            font-weight: 800;
+            color: #fff;
+            margin: 0 0 8px 0;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        
+        .highlight-label {
+            font-size: 14px;
+            color: rgba(255, 255, 255, 0.9);
+            margin: 0;
+            font-weight: 500;
+        }
+        
+        .instructions {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .instructions h3 {
+            margin: 0 0 12px 0;
+            font-size: 14px;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .instructions ol {
+            margin: 0;
+            padding-left: 20px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.9);
+            line-height: 1.4;
+        }
+        
+        .instructions li {
+            margin-bottom: 6px;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            margin-bottom: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .btn:hover::before {
+            left: 100%;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(76, 175, 80, 0.4);
+        }
+        
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+        }
+        
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        
+        .update-notification {
+            background: linear-gradient(135deg, #FF6B6B, #FF8E8E);
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 16px;
+            font-size: 11px;
+            text-align: center;
+            display: none;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        .feature-highlight {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            border-left: 3px solid #4CAF50;
+        }
+        
+        .feature-highlight h4 {
+            margin: 0 0 6px 0;
+            font-size: 12px;
+            color: #4CAF50;
+            font-weight: 600;
+        }
+        
+        .feature-highlight p {
+            margin: 0;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.8);
+            line-height: 1.3;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .keyboard-hint {
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.6);
+            text-align: center;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 class="title">
+            <span class="title-icon">🧠</span>
+            Knowledge Graph
+        </h1>
+        <p class="subtitle">Transform highlights into intelligent connections</p>
+        <p class="status-message" id="statusMessage">Ready to build knowledge!</p>
+    </div>
+    
+    <div class="update-notification" id="updateNotification">
+        🎉 New: Knowledge Graph & Enhanced Context Analysis!
+    </div>
+    
+    <div class="main-stats">
+        <div class="highlight-count" id="highlightCount">0</div>
+        <div class="highlight-label">highlights collected</div>
+    </div>
+    
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-number" id="connectionCount">0</div>
+            <div class="stat-label">Connections</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="domainsCount">0</div>
+            <div class="stat-label">Sources</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="categoriesCount">0</div>
+            <div class="stat-label">Categories</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">🕸️</div>
+            <div class="stat-label">Graph View</div>
+        </div>
+    </div>
+    
+    <div class="feature-highlight">
+        <h4>🆕 Enhanced Features</h4>
+        <p>Now with automatic TL;DR generation, keyword extraction, sentiment analysis, and visual knowledge graphs!</p>
+    </div>
+    
+    <div class="instructions">
+        <h3>📝 Quick Start</h3>
+        <ol>
+            <li>Select text on any webpage</li>
+            <li>Right-click → "Highlight & Save"</li>
+            <li>Enhanced context analysis runs automatically</li>
+            <li>View connections in the knowledge graph</li>
+        </ol>
+    </div>
+    
+    <button class="btn btn-primary" id="openSidePanelBtn">
+        🚀 Open Knowledge Graph
+    </button>
+    
+    <button class="btn btn-secondary" id="viewCollectionBtn">
+        📚 View Collection
+    </button>
+    
+    <div class="keyboard-hint">
+        Press Enter or Space to open
+    </div>
+    
+    <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Graph Collector - Enhanced Edition</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 16px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .title-icon {
+            font-size: 24px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .counter {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        
+        .view-toggle {
+            display: flex;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 12px;
+            padding: 4px;
+            margin: 0 16px;
+            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .view-btn {
+            padding: 10px 16px;
+            border: none;
+            background: transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            color: #666;
+        }
+        
+        .view-btn.active {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+        }
+        
+        .view-btn:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.8);
+            color: #333;
+        }
+        
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn {
+            padding: 10px 14px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .btn:hover::before {
+            left: 100%;
+        }
+        
+        .btn-analytics {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+            box-shadow: 0 2px 8px rgba(40, 167, 69, 0.3);
+        }
+        
+        .btn-analytics:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(40, 167, 69, 0.4);
+        }
+        
+        .btn-export {
+            background: linear-gradient(135deg, #007bff, #0056b3);
+            color: white;
+            box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+        }
+        
+        .btn-export:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 123, 255, 0.4);
+        }
+        
+        .btn-clear {
+            background: linear-gradient(135deg, #dc3545, #c82333);
+            color: white;
+            box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3);
+        }
+        
+        .btn-clear:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(220, 53, 69, 0.4);
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 20px;
+            opacity: 0.7;
+        }
+        
+        .empty-state h3 {
+            color: #2c3e50;
+            margin-bottom: 8px;
+        }
+        
+        /* List View Styles */
+        .list-view {
+            display: block;
+        }
+        
+        .highlight-item {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .highlight-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .highlight-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+        }
+        
+        .highlight-item:hover::before {
+            opacity: 1;
+        }
+        
+        .highlight-item.expanded {
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+            transform: translateY(-4px);
+        }
+        
+        .highlight-item.expanded::before {
+            opacity: 1;
+        }
+        
+        .highlight-header {
+            margin-bottom: 16px;
+        }
+        
+        .highlight-text {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #2c3e50;
+            margin-bottom: 12px;
+            padding: 16px;
+            background: linear-gradient(135deg, #fff3cd, #ffeaa7);
+            border-left: 4px solid #fdcb6e;
+            border-radius: 8px;
+            quotes: '"' '"';
+            position: relative;
+        }
+        
+        .highlight-text::before {
+            content: open-quote;
+            font-size: 20px;
+            color: #e17055;
+            position: absolute;
+            top: 8px;
+            left: 8px;
+        }
+        
+        .highlight-text::after {
+            content: close-quote;
+            font-size: 20px;
+            color: #e17055;
+            position: absolute;
+            bottom: 8px;
+            right: 8px;
+        }
+        
+        .highlight-badges {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .category-tag {
+            padding: 4px 10px;
+            border-radius: 16px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .category-technology { background: #e3f2fd; color: #1976d2; }
+        .category-science { background: #e8f5e8; color: #388e3c; }
+        .category-business { background: #ffebee; color: #d32f2f; }
+        .category-education { background: #fff3e0; color: #f57c00; }
+        .category-health { background: #f3e5f5; color: #7b1fa2; }
+        .category-news { background: #e0f2f1; color: #00695c; }
+        .category-general { background: #f5f5f5; color: #616161; }
+        
+        .sentiment {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+        
+        .sentiment-positive {
+            background: #c8e6c9;
+            color: #2e7d32;
+        }
+        
+        .sentiment-negative {
+            background: #ffcdd2;
+            color: #c62828;
+        }
+        
+        .sentiment-neutral {
+            background: #e0e0e0;
+            color: #424242;
+        }
+        
+        .highlight-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .highlight-source {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+        }
+        
+        .highlight-domain {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+        
+        .highlight-url {
+            color: #007bff;
+            text-decoration: none;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+        
+        .highlight-url:hover {
+            text-decoration: underline;
+        }
+        
+        .highlight-timestamp {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .timestamp-text {
+            color: #888;
+            font-size: 11px;
+        }
+        
+        .expand-btn {
+            background: rgba(102, 126, 234, 0.1);
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+        
+        .expand-btn:hover {
+            background: rgba(102, 126, 234, 0.2);
+            transform: scale(1.1);
+        }
+        
+        .expand-icon {
+            font-size: 10px;
+            color: #667eea;
+            transition: transform 0.3s ease;
+        }
+        
+        .highlight-details {
+            display: none;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(102, 126, 234, 0.2);
+        }
+        
+        .highlight-details.expanded {
+            display: block;
+            animation: fadeInDetails 0.4s ease-out;
+        }
+        
+        @keyframes fadeInDetails {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .detail-section {
+            margin-bottom: 20px;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 12px;
+            border: 1px solid rgba(102, 126, 234, 0.1);
+        }
+        
+        .detail-label {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+        }
+        
+        .detail-icon {
+            font-size: 14px;
+        }
+        
+        .detail-content {
+            color: #555;
+            line-height: 1.5;
+            font-size: 13px;
+        }
+        
+        .tldr-content {
+            font-style: italic;
+            background: rgba(52, 168, 83, 0.1);
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 3px solid #34a853;
+        }
+        
+        .context-content {
+            background: rgba(255, 193, 7, 0.1);
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 3px solid #ffc107;
+        }
+        
+        .keywords {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        
+        .keyword-tag {
+            background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+            color: #1976d2;
+            padding: 4px 10px;
+            border-radius: 16px;
+            font-size: 11px;
+            font-weight: 500;
+            border: 1px solid rgba(25, 118, 210, 0.2);
+        }
+        
+        .context-info {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 8px;
+        }
+        
+        .context-element, .context-position {
+            font-size: 12px;
+            color: #666;
+        }
+        
+        .surrounding-text {
+            background: rgba(102, 126, 234, 0.05);
+            padding: 8px;
+            border-radius: 6px;
+            margin-top: 8px;
+            font-size: 12px;
+            color: #555;
+        }
+        
+        .highlight-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .action-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 16px;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(102, 126, 234, 0.1);
+            color: #667eea;
+        }
+        
+        .action-btn:hover {
+            background: rgba(102, 126, 234, 0.2);
+            transform: translateY(-1px);
+        }
+        
+        .action-btn.danger {
+            background: rgba(220, 53, 69, 0.1);
+            color: #dc3545;
+        }
+        
+        .action-btn.danger:hover {
+            background: rgba(220, 53, 69, 0.2);
+        }
+        
+        /* Graph View Styles */
+        .graph-view {
+            display: none;
+        }
+        
+        .graph-controls {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .graph-controls label {
+            font-weight: 600;
+            color: #2c3e50;
+            font-size: 13px;
+        }
+        
+        .layout-select {
+            padding: 8px 12px;
+            border: 2px solid rgba(102, 126, 234, 0.2);
+            border-radius: 8px;
+            font-size: 12px;
+            background: white;
+            color: #333;
+            cursor: pointer;
+            transition: border-color 0.3s ease;
+        }
+        
+        .layout-select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .graph-help {
+            margin-left: auto;
+            font-size: 11px;
+            color: #666;
+            font-style: italic;
+        }
+        
+        .graph-container {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 16px;
+            height: 600px;
+            position: relative;
+            overflow: hidden;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .graph-svg {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .node {
+            cursor: pointer;
+            stroke: #fff;
+            stroke-width: 2px;
+            transition: all 0.3s ease;
+        }
+        
+        .node:hover {
+            stroke-width: 4px;
+            filter: drop-shadow(0 0 8px rgba(102, 126, 234, 0.6));
+        }
+        
+        .link {
+            stroke: #999;
+            stroke-opacity: 0.6;
+            transition: all 0.3s ease;
+        }
+        
+        .link:hover {
+            stroke-opacity: 1;
+            stroke-width: 3px;
+        }
+        
+        .node-label {
+            font-size: 11px;
+            font-family: Arial, sans-serif;
+            text-anchor: middle;
+            pointer-events: none;
+            fill: #333;
+            font-weight: 500;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            max-width: 250px;
+            pointer-events: none;
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .tooltip-title {
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #fff;
+        }
+        
+        .tooltip-meta div {
+            margin-bottom: 3px;
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+        
+        .tooltip-tldr {
+            margin-top: 6px;
+            padding-top: 6px;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            font-style: italic;
+        }
+        
+        /* Analytics Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+        
+        .modal-content {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            margin: 40px auto;
+            padding: 30px;
+            border-radius: 20px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(20px);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid rgba(102, 126, 234, 0.2);
+        }
+        
+        .modal-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+            padding: 5px;
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+        
+        .close-btn:hover {
+            background: rgba(220, 53, 69, 0.1);
+            color: #dc3545;
+            transform: scale(1.1);
+        }
+        
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 16px;
+            margin-bottom: 25px;
+        }
+        
+        .analytics-card {
+            background: rgba(255, 255, 255, 0.8);
+            padding: 20px;
+            border-radius: 16px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            transition: transform 0.3s ease;
+        }
+        
+        .analytics-card:hover {
+            transform: translateY(-2px);
+        }
+        
+        .analytics-number {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 6px;
+        }
+        
+        .analytics-label {
+            font-size: 12px;
+            color: #666;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .insights {
+            background: rgba(76, 175, 80, 0.1);
+            padding: 20px;
+            border-radius: 16px;
+            border-left: 4px solid #4CAF50;
+            backdrop-filter: blur(10px);
+        }
+        
+        .insights-title {
+            font-weight: 700;
+            margin-bottom: 12px;
+            color: #2c3e50;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .insights-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .insights-list li {
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #555;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(76, 175, 80, 0.1);
+            line-height: 1.4;
+        }
+        
+        .insights-list li:last-child {
+            border-bottom: none;
+        }
+        
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 16px;
+            }
+            
+            .view-toggle {
+                margin: 0;
+            }
+            
+            .analytics-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .modal-content {
+                margin: 20px;
+                width: calc(100% - 40px);
+            }
+        }
+        
+        /* Keyboard shortcuts hint */
+        .keyboard-shortcuts {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 11px;
+            opacity: 0.7;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="title">
+            <span class="title-icon">🧠</span>
+            Knowledge Graph
+            <span class="counter" id="counter">0</span>
+        </div>
+        
+        <div class="view-toggle">
+            <button class="view-btn active" id="listViewBtn">📝 List View</button>
+            <button class="view-btn" id="graphViewBtn">🕸️ Graph View</button>
+        </div>
+        
+        <div class="actions">
+            <button class="btn btn-analytics" id="analyticsBtn" data-help="View detailed analytics about your knowledge collection">
+                📊 Analytics
+            </button>
+            <button class="btn btn-export" id="exportBtn" data-help="Export your highlights in various formats">
+                💾 Export
+            </button>
+            <button class="btn btn-clear" id="clearBtn" data-help="Clear all highlights (cannot be undone)">
+                🗑️ Clear
+            </button>
+        </div>
+    </div>
+    
+    <div class="empty-state" id="emptyState">
+        <div class="empty-state-icon">🧠✨</div>
+        <h3>Your Knowledge Graph Awaits</h3>
+        <p>Start highlighting text on any webpage to build intelligent connections and discover patterns in your research!</p>
+        <br>
+        <p><strong>Enhanced Features:</strong></p>
+        <p>✅ Automatic TL;DR generation<br>
+        ✅ Keyword extraction & tagging<br>
+        ✅ Sentiment analysis<br>
+        ✅ Visual relationship mapping<br>
+        ✅ Research pattern insights</p>
+    </div>
+    
+    <!-- List View -->
+    <div class="list-view" id="listView">
+        <div id="highlightsList"></div>
+    </div>
+    
+    <!-- Graph View -->
+    <div class="graph-view" id="graphView">
+        <div class="graph-controls">
+            <label for="layoutSelect">📐 Layout:</label>
+            <select id="layoutSelect" class="layout-select">
+                <option value="force">Force Directed</option>
+                <option value="circular">Circular</option>
+                <option value="tree">Tree Structure</option>
+            </select>
+            <div class="graph-help">
+                💡 Hover nodes for details • Drag to rearrange • Click to focus • Scroll to zoom
+            </div>
+        </div>
+        <div class="graph-container">
+            <svg class="graph-svg" id="graphSvg"></svg>
+            <div class="tooltip" id="tooltip"></div>
+        </div>
+    </div>
+    
+    <!-- Analytics Modal -->
+    <div class="modal" id="analyticsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">
+                    📊 Knowledge Analytics Dashboard
+                </h3>
+                <button class="close-btn" id="closeModal">&times;</button>
+            </div>
+            
+            <div class="analytics-grid">
+                <div class="analytics-card">
+                    <div class="analytics-number" id="totalConnections">0</div>
+                    <div class="analytics-label">Total Connections</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-number" id="avgKeywords">0</div>
+                    <div class="analytics-label">Avg Keywords</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-number" id="topCategory">-</div>
+                    <div class="analytics-label">Top Category</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-number" id="sentimentScore">0</div>
+                    <div class="analytics-label">Sentiment Score</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-number" id="connectionDensity">0</div>
+                    <div class="analytics-label">Connection Density</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-number" id="domainDiversity">0</div>
+                    <div class="analytics-label">Source Diversity</div>
+                </div>
+            </div>
+            
+            <div class="insights">
+                <div class="insights-title">
+                    🧠 AI-Generated Insights
+                </div>
+                <ul class="insights-list" id="insightsList">
+                    <li>Analyzing your research patterns...</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Keyboard Shortcuts -->
+    <div class="keyboard-shortcuts">
+        Shortcuts: 1=List • 2=Graph • A=Analytics • Esc=Close
+    </div>
+    
+    <script src="sidepanel.js"></script>
+</body>
+</html>

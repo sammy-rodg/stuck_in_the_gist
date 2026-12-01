@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Knowledge Graph Builder</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --gradient-start: #eef2ff;
+      --gradient-mid: #f5e9ff;
+      --gradient-end: #ffe4f8;
+      --panel-bg: rgba(255, 255, 255, 0.95);
+      --panel-border: rgba(255, 255, 255, 0.6);
+      --primary: #6366f1;
+      --primary-dark: #4f46e5;
+      --secondary: #ec4899;
+      --text-dark: #0f172a;
+      --text-muted: #475569;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --surface: rgba(255, 255, 255, 0.65);
+      --shadow-lg: 0 20px 45px -20px rgba(79, 70, 229, 0.45);
+      --shadow-md: 0 18px 35px -20px rgba(148, 163, 184, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: radial-gradient(circle at top left, var(--gradient-start), transparent 55%),
+                  radial-gradient(circle at top right, var(--gradient-mid), transparent 45%),
+                  radial-gradient(circle at bottom, var(--gradient-end), transparent 50%);
+      padding: 32px 20px 48px;
+      color: var(--text-dark);
+    }
+
+    .ai-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .ai-card {
+      background: var(--panel-bg);
+      border-radius: 28px;
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      backdrop-filter: blur(16px);
+    }
+
+    header.ai-header {
+      padding: 28px 36px 24px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .ai-header-title h1 {
+      font-size: 32px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      background: linear-gradient(120deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      color: transparent;
+    }
+
+    .ai-header-title p {
+      margin: 0;
+      font-size: 15px;
+      color: var(--text-muted);
+      max-width: 540px;
+    }
+
+    .view-controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .view-toggle {
+      display: inline-flex;
+      padding: 6px;
+      border-radius: 18px;
+      background: rgba(99, 102, 241, 0.1);
+      position: relative;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .view-toggle button {
+      border: none;
+      background: transparent;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 14px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.18s ease-in-out;
+      min-width: 110px;
+    }
+
+    .view-toggle button.active {
+      background: white;
+      color: var(--primary-dark);
+      box-shadow: 0 10px 25px -12px rgba(99, 102, 241, 0.65);
+      transform: translateY(-1px);
+    }
+
+    .entry-counter {
+      background: rgba(99, 102, 241, 0.2);
+      color: var(--primary-dark);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    main {
+      padding: 32px 36px 40px;
+    }
+
+    .view-section {
+      display: none;
+      animation: fadeUp 0.24s ease;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    .capture-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 28px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid rgba(233, 236, 252, 0.7);
+      backdrop-filter: blur(10px);
+    }
+
+    .panel h2 {
+      margin: 0 0 18px;
+      font-size: 22px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel h3 {
+      margin: 0 0 16px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.01em;
+    }
+
+    textarea.input,
+    input.input {
+      width: 100%;
+      border-radius: 16px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(255, 255, 255, 0.85);
+      padding: 14px 16px;
+      font-size: 14px;
+      color: var(--text-dark);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+      resize: vertical;
+      min-height: 120px;
+    }
+
+    textarea.input:focus,
+    input.input:focus {
+      outline: none;
+      border-color: rgba(99, 102, 241, 0.6);
+      box-shadow: 0 12px 32px -20px rgba(99, 102, 241, 0.7);
+      background: #fff;
+    }
+
+    input.input {
+      min-height: auto;
+    }
+
+    .actions-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    button.primary-btn {
+      border: none;
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 16px;
+      font-weight: 600;
+      color: white;
+      background: linear-gradient(120deg, var(--primary), var(--secondary));
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 52px;
+    }
+
+    button.primary-btn:hover:not([disabled]) {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 30px -18px rgba(79, 70, 229, 0.75);
+    }
+
+    button.primary-btn[disabled] {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .status-note {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .how-it-works {
+      display: grid;
+      gap: 14px;
+    }
+
+    .how-step {
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .how-number {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.85), rgba(236, 72, 153, 0.8));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: white;
+    }
+
+    .how-content h4 {
+      margin: 0 0 6px;
+      font-size: 15px;
+    }
+
+    .how-content p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .entries-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .entries-list {
+      display: grid;
+      gap: 18px;
+      max-height: 560px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .entry-card {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 22px 30px -30px rgba(15, 23, 42, 0.4);
+    }
+
+    .entry-card .entry-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .entry-card .entry-meta .entry-link {
+      color: var(--primary-dark);
+      text-decoration: none;
+    }
+
+    .entry-card .entry-meta .entry-link:hover {
+      text-decoration: underline;
+    }
+
+    .entry-card .entry-summary {
+      font-style: italic;
+      font-size: 14px;
+      padding: 12px;
+      border-radius: 14px;
+      background: rgba(99, 102, 241, 0.08);
+      color: var(--text-dark);
+      margin-bottom: 12px;
+    }
+
+    .entry-card .entry-text {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-dark);
+      margin-bottom: 14px;
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(99, 102, 241, 0.12);
+      color: var(--primary-dark);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .entry-note {
+      background: rgba(250, 204, 21, 0.18);
+      border-left: 3px solid var(--warning);
+      padding: 14px 16px;
+      border-radius: 14px;
+      font-size: 13px;
+      color: #92400e;
+      margin-bottom: 10px;
+    }
+
+    .graph-panel {
+      display: grid;
+      gap: 22px;
+    }
+
+    .graph-stats {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      background: rgba(255, 255, 255, 0.92);
+      border-radius: 16px;
+      padding: 12px 16px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--primary-dark);
+    }
+
+    .graph-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 14px;
+      padding: 8px 12px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .legend-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .graph-container {
+      background: rgba(15, 23, 42, 0.86);
+      border-radius: 24px;
+      border: 1px solid rgba(99, 102, 241, 0.45);
+      position: relative;
+      min-height: 520px;
+      overflow: hidden;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .graph-container svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .graph-tip {
+      font-size: 13px;
+      color: rgba(226, 232, 240, 0.85);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 32px;
+      background: rgba(15, 23, 42, 0.92);
+      color: white;
+      padding: 14px 20px;
+      border-radius: 14px;
+      box-shadow: 0 12px 30px -24px rgba(15, 23, 42, 0.85);
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      font-size: 14px;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 24px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px dashed rgba(148, 163, 184, 0.4);
+      color: var(--text-muted);
+    }
+
+    .empty-state h3 {
+      margin: 12px 0 8px;
+      font-size: 18px;
+    }
+
+    .empty-state p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 768px) {
+      body {
+        padding: 24px 16px;
+      }
+
+      header.ai-header {
+        padding: 24px 22px 20px;
+      }
+
+      main {
+        padding: 24px 22px 28px;
+      }
+
+      .capture-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .view-toggle {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .view-toggle button {
+        flex: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="ai-shell">
+    <div class="ai-card">
+      <header class="ai-header">
+        <div class="ai-header-title">
+          <h1>AI Knowledge Graph Builder</h1>
+          <p>Capture research snippets, enrich them with AI-generated context, and visualize the relationships that emerge across your knowledge network.</p>
+        </div>
+        <div class="view-controls">
+          <div class="view-toggle" id="viewToggle">
+            <button id="captureViewBtn" class="active" data-view="capture">Capture</button>
+            <button id="entriesViewBtn" data-view="entries">Entries</button>
+            <button id="graphViewBtn" data-view="graph">Graph</button>
+          </div>
+          <div class="entry-counter" id="entryCounter">0 entries</div>
+        </div>
+      </header>
+      <main>
+        <section id="captureView" class="view-section active">
+          <div class="capture-grid">
+            <div class="panel">
+              <h2>Capture Content</h2>
+              <div class="field">
+                <label class="field-label" for="captureTextarea">Select or paste text content</label>
+                <textarea id="captureTextarea" class="input" placeholder="Paste or type your research content here. Highlight specific sections to focus on them when processing..."></textarea>
+              </div>
+              <div class="field">
+                <label class="field-label" for="captureSource">Source (URL, book, article, etc.)</label>
+                <input id="captureSource" type="text" class="input" placeholder="https://example.com or 'Book: Title by Author'">
+              </div>
+              <div class="field">
+                <label class="field-label" for="captureNote">Your thoughts / notes</label>
+                <textarea id="captureNote" class="input" placeholder="Add personal insights, questions, or reflections to keep context for future reference..."></textarea>
+              </div>
+              <div class="actions-stack">
+                <button id="captureButton" class="primary-btn">
+                  <span class="btn-icon">✨</span>
+                  <span>Capture &amp; Analyze</span>
+                </button>
+                <p class="status-note" id="captureStatus">Highlight text inside the editor to target specific sections before capturing.</p>
+              </div>
+            </div>
+            <div class="panel">
+              <h3>How it works</h3>
+              <div class="how-it-works">
+                <div class="how-step">
+                  <div class="how-number">1</div>
+                  <div class="how-content">
+                    <h4>Select content</h4>
+                    <p>Paste or type the research text you want to remember. Highlight specific sections to focus the AI analysis.</p>
+                  </div>
+                </div>
+                <div class="how-step">
+                  <div class="how-number">2</div>
+                  <div class="how-content">
+                    <h4>Auto-tag &amp; contextualize</h4>
+                    <p>We capture the source, timestamp, and let the AI extract key concepts, tags, entities, and a concise summary.</p>
+                  </div>
+                </div>
+                <div class="how-step">
+                  <div class="how-number">3</div>
+                  <div class="how-content">
+                    <h4>Add your thinking</h4>
+                    <p>Personal notes and reflections are stored with the entry to preserve context and your unique insights.</p>
+                  </div>
+                </div>
+                <div class="how-step">
+                  <div class="how-number">4</div>
+                  <div class="how-content">
+                    <h4>Build the graph</h4>
+                    <p>When ready, compile multiple entries and let the AI assemble a knowledge network with meaningful connections.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="entriesView" class="view-section">
+          <div class="panel">
+            <div class="entries-header">
+              <div>
+                <h2>Research Entries</h2>
+                <p class="status-note" id="entriesStatus">Each entry contains AI-generated tags, concepts, entities, and a timestamped source link.</p>
+              </div>
+              <button id="generateGraphButton" class="primary-btn">
+                <span>Generate Knowledge Graph</span>
+              </button>
+            </div>
+
+            <div id="entriesEmptyState" class="empty-state">
+              <div style="font-size: 36px;">🗂️</div>
+              <h3>No entries yet</h3>
+              <p>Capture at least one snippet to start building your knowledge base. Your entries will appear here.</p>
+            </div>
+
+            <div id="entriesList" class="entries-list"></div>
+          </div>
+        </section>
+
+        <section id="graphView" class="view-section">
+          <div class="panel graph-panel">
+            <div class="entries-header">
+              <div>
+                <h2>Knowledge Network</h2>
+                <p class="graph-tip">Drag nodes to rearrange, scroll to zoom. Hover links to see relationships.</p>
+              </div>
+              <div class="graph-stats">
+                <div class="stat-chip" id="statNodes">0 nodes</div>
+                <div class="stat-chip" id="statLinks">0 connections</div>
+              </div>
+            </div>
+
+            <div class="graph-legend">
+              <span class="legend-item"><span class="legend-color" style="background:#3b82f6;"></span>Concept</span>
+              <span class="legend-item"><span class="legend-color" style="background:#10b981;"></span>Person</span>
+              <span class="legend-item"><span class="legend-color" style="background:#f59e0b;"></span>Place</span>
+              <span class="legend-item"><span class="legend-color" style="background:#8b5cf6;"></span>Topic</span>
+              <span class="legend-item"><span class="legend-color" style="background:#ec4899;"></span>Entity</span>
+            </div>
+
+            <div id="graphEmptyState" class="empty-state">
+              <div style="font-size: 36px;">🕸️</div>
+              <h3>No knowledge graph yet</h3>
+              <p>Generate a graph from the Entries view to visualize relationships across your research.</p>
+              <button id="graphGoToEntries" class="primary-btn" style="margin-top: 18px;">
+                <span>Go to Entries</span>
+              </button>
+            </div>
+
+            <div class="graph-container" id="graphContainer">
+              <svg id="graphSvg" role="img" aria-label="Knowledge graph visualization"></svg>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
+

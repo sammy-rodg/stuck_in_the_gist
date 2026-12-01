@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Collector - Enhanced Knowledge Graph</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 16px;
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #e1e5e9;
+        }
+        
+        .title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+        
+        .view-toggle {
+            display: flex;
+            background: #e9ecef;
+            border-radius: 6px;
+            padding: 2px;
+            margin: 0 16px;
+        }
+        
+        .view-btn {
+            padding: 8px 16px;
+            border: none;
+            background: transparent;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .view-btn.active {
+            background: white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        
+        .btn-analytics {
+            background: #28a745;
+            color: white;
+        }
+        
+        .btn-analytics:hover {
+            background: #218838;
+        }
+        
+        .btn-export {
+            background: #0066cc;
+            color: white;
+        }
+        
+        .btn-export:hover {
+            background: #0052a3;
+        }
+        
+        .btn-clear {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-clear:hover {
+            background: #c82333;
+        }
+        
+        .counter {
+            background: #6c757d;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #6c757d;
+        }
+        
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+        
+        /* List View Styles */
+        .list-view {
+            display: block;
+        }
+        
+        .highlight-item {
+            background: white;
+            border: 1px solid #e1e5e9;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 16px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        
+        .highlight-item:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .highlight-item.expanded {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .highlight-text {
+            font-size: 14px;
+            line-height: 1.5;
+            color: #1a1a1a;
+            margin-bottom: 12px;
+            padding: 12px;
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            border-radius: 4px;
+            quotes: '"' '"';
+        }
+        
+        .highlight-text::before {
+            content: open-quote;
+            font-size: 16px;
+            color: #6c757d;
+        }
+        
+        .highlight-text::after {
+            content: close-quote;
+            font-size: 16px;
+            color: #6c757d;
+        }
+        
+        .highlight-meta {
+            font-size: 12px;
+            color: #6c757d;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        
+        .highlight-source {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .highlight-url {
+            color: #0066cc;
+            text-decoration: none;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .highlight-url:hover {
+            text-decoration: underline;
+        }
+        
+        .highlight-domain {
+            background: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            color: #495057;
+        }
+        
+        .highlight-timestamp {
+            color: #868e96;
+            font-size: 11px;
+        }
+        
+        .highlight-details {
+            display: none;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid #e9ecef;
+        }
+        
+        .highlight-details.expanded {
+            display: block;
+            animation: fadeIn 0.3s ease-out;
+        }
+        
+        .detail-section {
+            margin-bottom: 16px;
+        }
+        
+        .detail-label {
+            font-weight: 600;
+            color: #495057;
+            margin-bottom: 4px;
+        }
+        
+        .detail-content {
+            color: #6c757d;
+            line-height: 1.4;
+        }
+        
+        .keywords {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        
+        .keyword-tag {
+            background: #e7f3ff;
+            color: #0066cc;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+        }
+        
+        .sentiment {
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        
+        .sentiment.positive {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .sentiment.negative {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        
+        .sentiment.neutral {
+            background: #e2e3e5;
+            color: #383d41;
+        }
+        
+        .category-tag {
+            background: #6f42c1;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            text-transform: uppercase;
+        }
+        
+        /* Graph View Styles */
+        .graph-view {
+            display: none;
+        }
+        
+        .graph-controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            align-items: center;
+        }
+        
+        .layout-select {
+            padding: 6px 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        
+        .graph-container {
+            background: white;
+            border: 1px solid #e1e5e9;
+            border-radius: 8px;
+            height: 600px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .graph-svg {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .node {
+            cursor: pointer;
+            stroke: #fff;
+            stroke-width: 1.5px;
+        }
+        
+        .node:hover {
+            stroke-width: 3px;
+        }
+        
+        .link {
+            stroke: #999;
+            stroke-opacity: 0.6;
+        }
+        
+        .node-label {
+            font-size: 10px;
+            font-family: Arial, sans-serif;
+            text-anchor: middle;
+            pointer-events: none;
+        }
+        
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            max-width: 200px;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        
+        /* Analytics Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+        
+        .modal-content {
+            background: white;
+            margin: 50px auto;
+            padding: 20px;
+            border-radius: 8px;
+            width: 80%;
+            max-width: 500px;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #6c757d;
+        }
+        
+        .analytics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .analytics-card {
+            background: #f8f9fa;
+            padding: 16px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        
+        .analytics-number {
+            font-size: 24px;
+            font-weight: 600;
+            color: #0066cc;
+            margin-bottom: 4px;
+        }
+        
+        .analytics-label {
+            font-size: 12px;
+            color: #6c757d;
+        }
+        
+        .insights {
+            background: #e7f3ff;
+            padding: 16px;
+            border-radius: 6px;
+            border-left: 4px solid #0066cc;
+        }
+        
+        .insights-title {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #0066cc;
+        }
+        
+        .insights-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .insights-list li {
+            margin-bottom: 4px;
+            font-size: 14px;
+            color: #495057;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="title">
+            Text Collector
+            <span class="counter" id="counter">0</span>
+        </div>
+        
+        <div class="view-toggle">
+            <button class="view-btn active" id="listViewBtn">📝 List</button>
+            <button class="view-btn" id="graphViewBtn">🕸️ Graph</button>
+        </div>
+        
+        <div class="actions">
+            <button class="btn btn-analytics" id="analyticsBtn">📊 Analytics</button>
+            <button class="btn btn-export" id="exportBtn">Export</button>
+            <button class="btn btn-clear" id="clearBtn">Clear All</button>
+        </div>
+    </div>
+    
+    <div class="empty-state" id="emptyState">
+        <div class="empty-state-icon">🧠</div>
+        <h3>No highlights yet</h3>
+        <p>Right-click on selected text and choose "Highlight & Save" to start building your knowledge graph!</p>
+    </div>
+    
+    <!-- List View -->
+    <div class="list-view" id="listView">
+        <div id="highlightsList"></div>
+    </div>
+    
+    <!-- Graph View -->
+    <div class="graph-view" id="graphView">
+        <div class="graph-controls">
+            <label for="layoutSelect">Layout:</label>
+            <select id="layoutSelect" class="layout-select">
+                <option value="force">Force Directed</option>
+                <option value="circular">Circular</option>
+                <option value="tree">Tree</option>
+            </select>
+            <span style="margin-left: auto; font-size: 12px; color: #6c757d;">
+                Hover nodes to see details • Drag to rearrange • Click to focus
+            </span>
+        </div>
+        <div class="graph-container">
+            <svg class="graph-svg" id="graphSvg"></svg>
+            <div class="tooltip" id="tooltip"></div>
+        </div>
+    </div>
+    
+    <!-- Analytics Modal -->
+    <div class="modal" id="analyticsModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">Knowledge Analytics</h3>
+                <button class="close-btn" id="closeModal">&times;</button>
+            </div>
+            
+            <div class="analytics-grid">
+                <div class="analytics-card">
+                    <div class="analytics-number" id="totalConnections">0</div>
+                    <div class="analytics-label">Total Connections</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-number" id="avgKeywords">0</div>
+                    <div class="analytics-label">Avg Keywords</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-number" id="topCategory">-</div>
+                    <div class="analytics-label">Top Category</div>
+                </div>
+                <div class="analytics-card">
+                    <div class="analytics-number" id="sentimentScore">0</div>
+                    <div class="analytics-label">Sentiment Score</div>
+                </div>
+            </div>
+            
+            <div class="insights">
+                <div class="insights-title">🧠 AI Insights</div>
+                <ul class="insights-list" id="insightsList">
+                    <li>Analyzing your research patterns...</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    
+    <script src="sidepanel.js"></script>
+</body>
+</html>

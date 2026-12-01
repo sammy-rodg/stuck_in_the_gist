@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knowledge Graph Collector</title>
+    <style>
+        body {
+            width: 320px;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            background: #1e1e1e;
+            color: #e0e0e0;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #e0e0e0;
+            margin: 0 0 4px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .title-icon {
+            font-size: 24px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .subtitle {
+            font-size: 12px;
+            color: #b0b0b0;
+            margin: 0;
+        }
+        
+        .status-message {
+            font-size: 11px;
+            color: #808080;
+            font-style: italic;
+            margin-top: 4px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-card {
+            background: #2d2d2d;
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid #3d3d3d;
+            transition: transform 0.2s ease;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+        }
+        
+        .stat-number {
+            font-size: 24px;
+            font-weight: 700;
+            color: #e0e0e0;
+            margin: 0 0 4px 0;
+        }
+        
+        .stat-label {
+            font-size: 10px;
+            color: #b0b0b0;
+            margin: 0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .main-stats {
+            background: #2d2d2d;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            text-align: center;
+            border: 1px solid #3d3d3d;
+        }
+        
+        .highlight-count {
+            font-size: 36px;
+            font-weight: 800;
+            color: #e0e0e0;
+            margin: 0 0 8px 0;
+        }
+        
+        .highlight-label {
+            font-size: 14px;
+            color: #b0b0b0;
+            margin: 0;
+            font-weight: 500;
+        }
+        
+        .instructions {
+            background: #2d2d2d;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            border: 1px solid #3d3d3d;
+        }
+        
+        .instructions h3 {
+            margin: 0 0 12px 0;
+            font-size: 14px;
+            color: #e0e0e0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .instructions ol {
+            margin: 0;
+            padding-left: 20px;
+            font-size: 12px;
+            color: #d0d0d0;
+            line-height: 1.4;
+        }
+        
+        .instructions li {
+            margin-bottom: 6px;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            margin-bottom: 10px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .btn:hover::before {
+            left: 100%;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(76, 175, 80, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #3d3d3d;
+            color: #e0e0e0;
+            border: 1px solid #4d4d4d;
+        }
+        
+        .btn-secondary:hover {
+            background: #4d4d4d;
+            transform: translateY(-2px);
+        }
+        
+        .update-notification {
+            background: #3d3d3d;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 16px;
+            font-size: 11px;
+            text-align: center;
+            display: none;
+            animation: slideIn 0.3s ease-out;
+            border: 1px solid #4d4d4d;
+            color: #e0e0e0;
+        }
+        
+        .feature-highlight {
+            background: #2d2d2d;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            border-left: 3px solid #4CAF50;
+            border: 1px solid #3d3d3d;
+        }
+        
+        .feature-highlight h4 {
+            margin: 0 0 6px 0;
+            font-size: 12px;
+            color: #4CAF50;
+            font-weight: 600;
+        }
+        
+        .feature-highlight p {
+            margin: 0;
+            font-size: 11px;
+            color: #b0b0b0;
+            line-height: 1.3;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .keyboard-hint {
+            font-size: 10px;
+            color: #808080;
+            text-align: center;
+            margin-top: 10px;
+        }
+        
+        /* Chat Interface Styles */
+        .btn-chat {
+            background: linear-gradient(135deg, #2196F3, #1976D2);
+            color: white;
+            box-shadow: 0 4px 15px rgba(33, 150, 243, 0.3);
+        }
+        
+        .btn-chat:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(33, 150, 243, 0.4);
+        }
+        
+        .chat-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+        
+        .chat-modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .chat-container {
+            width: 380px;
+            height: 600px;
+            background: #1e1e1e;
+            border-radius: 16px;
+            border: 1px solid #3d3d3d;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        }
+        
+        .chat-header {
+            padding: 16px;
+            border-bottom: 1px solid #3d3d3d;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #2d2d2d;
+            border-radius: 16px 16px 0 0;
+        }
+        
+        .chat-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #e0e0e0;
+            margin: 0;
+        }
+        
+        .chat-close {
+            background: none;
+            border: none;
+            color: #b0b0b0;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        
+        .chat-close:hover {
+            background: #3d3d3d;
+            color: #e0e0e0;
+        }
+        
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .chat-message {
+            padding: 10px 14px;
+            border-radius: 12px;
+            max-width: 80%;
+            word-wrap: break-word;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        
+        .chat-message.user {
+            background: #2196F3;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+        
+        .chat-message.assistant {
+            background: #2d2d2d;
+            color: #e0e0e0;
+            border: 1px solid #3d3d3d;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+        
+        .chat-message.thinking {
+            background: #2d2d2d;
+            color: #b0b0b0;
+            font-style: italic;
+            align-self: flex-start;
+        }
+        
+        .chat-input-container {
+            padding: 16px;
+            border-top: 1px solid #3d3d3d;
+            background: #2d2d2d;
+            border-radius: 0 0 16px 16px;
+        }
+        
+        .chat-input-wrapper {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .chat-input {
+            flex: 1;
+            padding: 10px 14px;
+            background: #1e1e1e;
+            border: 1px solid #3d3d3d;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 13px;
+            font-family: inherit;
+            resize: none;
+            max-height: 80px;
+        }
+        
+        .chat-input:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+        
+        .chat-send {
+            padding: 10px 20px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.2s;
+        }
+        
+        .chat-send:hover:not(:disabled) {
+            background: #1976D2;
+            transform: translateY(-1px);
+        }
+        
+        .chat-send:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .chat-empty {
+            text-align: center;
+            padding: 40px 20px;
+            color: #808080;
+            font-size: 12px;
+        }
+        
+        .chat-empty h4 {
+            color: #b0b0b0;
+            margin: 0 0 8px 0;
+            font-size: 14px;
+        }
+        
+        .chat-source-link {
+            font-size: 11px;
+            color: #2196F3;
+            margin-top: 6px;
+            display: block;
+            text-decoration: none;
+        }
+        
+        .chat-source-link:hover {
+            text-decoration: underline;
+        }
+        
+        .chat-messages::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .chat-messages::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+        
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #3d3d3d;
+            border-radius: 3px;
+        }
+        
+        .chat-messages::-webkit-scrollbar-thumb:hover {
+            background: #4d4d4d;
+        }
+        
+        /* Settings Modal Styles */
+        .settings-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1001;
+            backdrop-filter: blur(5px);
+        }
+        
+        .settings-modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .settings-container {
+            width: 400px;
+            max-height: 80vh;
+            background: #1e1e1e;
+            border-radius: 16px;
+            border: 1px solid #3d3d3d;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+        
+        .settings-header {
+            padding: 16px;
+            border-bottom: 1px solid #3d3d3d;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #2d2d2d;
+        }
+        
+        .settings-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #e0e0e0;
+            margin: 0;
+        }
+        
+        .settings-close {
+            background: none;
+            border: none;
+            color: #b0b0b0;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        
+        .settings-close:hover {
+            background: #3d3d3d;
+            color: #e0e0e0;
+        }
+        
+        .settings-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+        
+        .settings-section {
+            margin-bottom: 24px;
+        }
+        
+        .settings-section h4 {
+            font-size: 14px;
+            font-weight: 600;
+            color: #e0e0e0;
+            margin: 0 0 12px 0;
+        }
+        
+        .settings-section p {
+            font-size: 12px;
+            color: #b0b0b0;
+            margin: 0 0 12px 0;
+            line-height: 1.4;
+        }
+        
+        .provider-select {
+            width: 100%;
+            padding: 10px 14px;
+            background: #2d2d2d;
+            border: 1px solid #3d3d3d;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 13px;
+            font-family: inherit;
+            margin-bottom: 12px;
+            cursor: pointer;
+        }
+        
+        .provider-select:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+        
+        .api-key-input {
+            width: 100%;
+            padding: 10px 14px;
+            background: #2d2d2d;
+            border: 1px solid #3d3d3d;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 13px;
+            font-family: inherit;
+            margin-bottom: 8px;
+        }
+        
+        .api-key-input:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+        
+        .api-key-input[type="password"] {
+            font-family: monospace;
+        }
+        
+        .api-key-toggle {
+            background: none;
+            border: none;
+            color: #2196F3;
+            font-size: 11px;
+            cursor: pointer;
+            padding: 4px 0;
+            margin-bottom: 12px;
+            text-decoration: underline;
+        }
+        
+        .api-key-toggle:hover {
+            color: #1976D2;
+        }
+        
+        .settings-btn {
+            padding: 10px 16px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.2s;
+            width: 100%;
+        }
+        
+        .settings-btn:hover {
+            background: #1976D2;
+            transform: translateY(-1px);
+        }
+        
+        .settings-status {
+            font-size: 11px;
+            padding: 8px;
+            border-radius: 6px;
+            margin-top: 8px;
+            display: none;
+        }
+        
+        .settings-status.success {
+            background: #2d4a2d;
+            color: #4CAF50;
+            border: 1px solid #4CAF50;
+            display: block;
+        }
+        
+        .settings-status.error {
+            background: #4a2d2d;
+            color: #ff6b6b;
+            border: 1px solid #ff6b6b;
+            display: block;
+        }
+        
+        .btn-settings {
+            background: #3d3d3d;
+            color: #e0e0e0;
+            border: 1px solid #4d4d4d;
+            font-size: 12px;
+            padding: 8px 12px;
+        }
+        
+        .btn-settings:hover {
+            background: #4d4d4d;
+        }
+        
+        .settings-content::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .settings-content::-webkit-scrollbar-track {
+            background: #1e1e1e;
+        }
+        
+        .settings-content::-webkit-scrollbar-thumb {
+            background: #3d3d3d;
+            border-radius: 3px;
+        }
+        
+        .settings-content::-webkit-scrollbar-thumb:hover {
+            background: #4d4d4d;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 class="title">
+            stuck in the gist?
+        </h1>
+        <p class="subtitle">Transform highlights into intelligent connections</p>
+        <p class="status-message" id="statusMessage">Ready to build knowledge!</p>
+    </div>
+    
+    <div class="update-notification" id="updateNotification">
+        New: Knowledge Graph & Enhanced Context Analysis!
+    </div>
+    
+    <div class="main-stats">
+        <div class="highlight-count" id="highlightCount">0</div>
+        <div class="highlight-label">highlights collected</div>
+    </div>
+    
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-number" id="connectionCount">0</div>
+            <div class="stat-label">Connections</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="domainsCount">0</div>
+            <div class="stat-label">Sources</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number" id="categoriesCount">0</div>
+            <div class="stat-label">Categories</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">--</div>
+            <div class="stat-label">Graph View</div>
+        </div>
+    </div>
+    
+    <div class="feature-highlight">
+        <h4>Enhanced Features</h4>
+        <p>Now with automatic TL;DR generation, keyword extraction, sentiment analysis, and visual knowledge graphs!</p>
+    </div>
+    
+    <div class="instructions">
+        <h3>Quick Start</h3>
+        <ol>
+            <li>Select text on any webpage</li>
+            <li>Right-click → "Highlight & Save"</li>
+            <li>Enhanced context analysis runs automatically</li>
+            <li>View connections in the knowledge graph</li>
+        </ol>
+    </div>
+    
+    <button class="btn btn-primary" id="openSidePanelBtn">
+        Open Knowledge Graph
+    </button>
+    
+    <button class="btn btn-secondary" id="viewCollectionBtn">
+        View Collection
+    </button>
+    
+    <button class="btn btn-chat" id="chatBtn">
+        Chat with Knowledge Graph
+    </button>
+    
+    <button class="btn btn-secondary btn-settings" id="settingsBtn">
+        Settings
+    </button>
+    
+    <div class="keyboard-hint">
+        Press Enter or Space to open
+    </div>
+    
+    <!-- Chat Modal -->
+    <div class="chat-modal" id="chatModal">
+        <div class="chat-container">
+            <div class="chat-header">
+                <h3 class="chat-title">Chat with Knowledge Graph</h3>
+                <button class="chat-close" id="chatCloseBtn">&times;</button>
+            </div>
+            <div class="chat-messages" id="chatMessages">
+                <div class="chat-empty">
+                    <h4>Ask about your knowledge graph</h4>
+                    <p>Try asking questions like:<br>
+                    "What are the main themes?"<br>
+                    "Summarize my highlights"<br>
+                    "What connections exist?"</p>
+                </div>
+            </div>
+            <div class="chat-input-container">
+                <div class="chat-input-wrapper">
+                    <textarea 
+                        class="chat-input" 
+                        id="chatInput" 
+                        placeholder="Ask about your knowledge graph..."
+                        rows="1"></textarea>
+                    <button class="chat-send" id="chatSendBtn">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Settings Modal -->
+    <div class="settings-modal" id="settingsModal">
+        <div class="settings-container">
+            <div class="settings-header">
+                <h3 class="settings-title">LLM Settings</h3>
+                <button class="settings-close" id="settingsCloseBtn">&times;</button>
+            </div>
+            <div class="settings-content">
+                <div class="settings-section">
+                    <h4>LLM Provider</h4>
+                    <p>Choose which LLM to use for chat responses. Local analysis works without an API key.</p>
+                    <select class="provider-select" id="llmProviderSelect">
+                        <option value="local">Local Analysis (No API Key)</option>
+                        <option value="openai">OpenAI (GPT-3.5/GPT-4)</option>
+                        <option value="anthropic">Anthropic Claude</option>
+                        <option value="google">Google Gemini</option>
+                    </select>
+                </div>
+                
+                <div class="settings-section" id="openaiSection" style="display: none;">
+                    <h4>OpenAI API Key</h4>
+                    <p>Get your API key from <a href="https://platform.openai.com/api-keys" target="_blank" style="color: #2196F3;">platform.openai.com</a></p>
+                    <input type="password" class="api-key-input" id="openaiKeyInput" placeholder="sk-...">
+                    <button class="api-key-toggle" id="openaiToggle">Show Key</button>
+                </div>
+                
+                <div class="settings-section" id="anthropicSection" style="display: none;">
+                    <h4>Anthropic API Key</h4>
+                    <p>Get your API key from <a href="https://console.anthropic.com/" target="_blank" style="color: #2196F3;">console.anthropic.com</a></p>
+                    <input type="password" class="api-key-input" id="anthropicKeyInput" placeholder="sk-ant-...">
+                    <button class="api-key-toggle" id="anthropicToggle">Show Key</button>
+                </div>
+                
+                <div class="settings-section" id="googleSection" style="display: none;">
+                    <h4>Google Gemini API Key</h4>
+                    <p>Get your API key from <a href="https://makersuite.google.com/app/apikey" target="_blank" style="color: #2196F3;">makersuite.google.com</a></p>
+                    <input type="password" class="api-key-input" id="googleKeyInput" placeholder="AIza...">
+                    <button class="api-key-toggle" id="googleToggle">Show Key</button>
+                </div>
+                
+                <button class="settings-btn" id="saveSettingsBtn">Save Settings</button>
+                <div class="settings-status" id="settingsStatus"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="popup.js"></script>
+</body>
+</html>
+
